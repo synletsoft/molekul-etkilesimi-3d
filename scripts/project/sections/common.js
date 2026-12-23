@@ -166,6 +166,68 @@ export function buildTable({ onCell = null } = {}) {
   };
 }
 
+/**
+ * Çift listesi: bir etkileşim sınıfının kaynak oyundaki bütün çiftleri, adlarıyla. Tür tablosunun altında durur.
+ * Yalnızca sahnede örnek çift varken görünür: alıştırmadaki çiftin yanıtını ele vermez.
+ * show(i): i sıralı kaynak çiftin sınıfını listeler ve o çifti işaretler; show(null) listeyi gizler.
+ * reveal(anchor): listeyi panelin görünen alanına kaydırır; yer varsa anchor (tablo) da görünür kalır.
+ */
+export function buildPairList({ onPick }) {
+  const head = K.h('h4', 'gh pl-h', '');
+  head.hidden = true;
+  const el = K.h('div', 'group pl-box');
+  el.setAttribute('role', 'group');
+  el.hidden = true;
+  let shown = null; // listelenen sınıf
+  let btns = [];
+  function show(i) {
+    const on = i !== null && i !== undefined && i >= 0 && i < SOURCE.length;
+    head.hidden = !on;
+    el.hidden = !on;
+    if (!on) return;
+    const k = SOURCE[i][4];
+    if (k !== shown) {
+      shown = k;
+      const list = pairsOfClass(k);
+      head.innerHTML = TABLE.ciftler(CLASSES[k].kisa, list.length);
+      el.setAttribute('aria-label', TABLE.ciftler(CLASSES[k].kisa, list.length).replace(/<[^>]+>/g, ''));
+      btns = list.map((j) => {
+        const [a, b] = pairOf(j);
+        const btn = K.h('button', 'pl-c', `<b>${formulaHtml(a)}</b><i>···</i><b>${formulaHtml(b)}</b>`);
+        btn.type = 'button';
+        btn.dataset.i = j;
+        btn.setAttribute('aria-label', `${SPECS[a].name} ve ${SPECS[b].name.toLocaleLowerCase('tr')}`);
+        btn.addEventListener('click', () => {
+          sfx.play('click');
+          onPick(j);
+        });
+        return btn;
+      });
+      el.replaceChildren(...btns);
+    }
+    for (const b of btns) {
+      const cur = Number(b.dataset.i) === i;
+      b.classList.toggle('on', cur);
+      if (cur) b.setAttribute('aria-current', 'true');
+      else b.removeAttribute('aria-current');
+    }
+  }
+  function reveal(anchor = null) {
+    const sc = el.closest('#sh-body');
+    if (!sc || el.hidden || !sc.clientHeight) return;
+    const view = sc.getBoundingClientRect();
+    const over = el.getBoundingClientRect().bottom + 10 - view.bottom;
+    if (over <= 1) return; // liste zaten görünüyor
+    const top = head.getBoundingClientRect().top - 8;
+    const keep = anchor ? anchor.getBoundingClientRect().top - 8 : top;
+    // tablo görünür kalırken listeden en az iki sıra görünmüyorsa (dar ekran) liste başa alınır
+    const fits = view.height - (top - keep) >= 140;
+    const by = Math.min(over, (fits ? keep : top) - view.top);
+    if (by > 1) sc.scrollTo({ top: sc.scrollTop + by, behavior: tw.isQuick() ? 'auto' : 'smooth' });
+  }
+  return { head, el, show, reveal };
+}
+
 // ---------- otomatik gösterim ----------
 /**
  * Zamanlanmış gösterim kuyruğu. Adımlar art arda eklenir, update(dt) ile oynar;

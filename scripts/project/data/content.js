@@ -85,6 +85,8 @@ export const TABLE = {
   iyonik: 'İyonik bağ',
   iyonikNot: 'güçlü etkileşim',
   london: 'London kuvveti',
+  /** Çift listesinin başlığı: sınıfın adı ve çift sayısı. */
+  ciftler: (ad, n) => `${ad} <span>${n} çift</span>`,
 };
 
 /** Keşif adımları: her biri bir gösterim, bir soru ve ulaşılan genelleme içerir. */
@@ -297,7 +299,7 @@ export const PLAY = {
   hedef: { kind: 'info', title: 'İpucu', text: 'Çerçevesi parlayan yuva, etiketin konacağı yer.' },
   bitti: (n) => ({ kind: 'ok', title: `${n} çifti sınıflandırdın`, text: 'Her çiftte iki taneciğin türünü ve etkileşimin adını kurallara uygun belirledin.' }),
   bos: 'İlk etiketle birlikte sınıflandırma başlar.',
-  tablo: 'Bir kutuya dokun: sahneye o sınıftan bir örnek çift gelir.',
+  tablo: 'Bir kutuya dokun: o sınıfın çiftleri listelenir. Listeden seçtiğin çift sahneye gelir.',
   klavye: 'Klavye: rafta ok tuşlarıyla etiket seç; Enter ile seçilen etiketi sıradaki boş yuvaya koy.',
   sonraki: 'Sıradaki çift',
   yeniSet: (n) => `Yeni çiftler (${n}. set)`,

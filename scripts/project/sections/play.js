@@ -2,12 +2,13 @@
 // 13 tanecik çiftini sınıflandırır: önce iki taneciğin türü, sonra etkileşimin adı (çift başına üç etiket).
 // Panelin özet satırında çift, adımlayıcı ve raf vardır; ayrıntılar (görünüm, tanecikler, tür tablosu) panel
 // büyütülünce görünür. Tablodan ya da adadaki menüden bir örnek çift açılabilir; ilerleme bundan etkilenmez.
+// Tabloda bir kutu seçilince o sınıfın bütün çiftleri adlarıyla listelenir; listeden seçilen çift sahneye gelir.
 import * as tw from '../core/tween.js';
 import { sfx, haptic } from '../core/audio.js';
 import { PLAY, RULES, RULE_KEYS, TABLE, VIEWS, hbAtom } from '../data/content.js';
 import { CLASSES, MOVES_PER_PAIR, PARTS, SETS, SET_COUNT, SET_LEN, SOURCE, SPECS, TOTAL, TYPES, TYPE_KEYS, findPair, formulaHtml, pairOf } from '../data/particles.js';
 import * as K from '../ui/kit.js';
-import { EXAMPLES, buildTable, camOf, caption, clearCaptions, dizHtml, exampleItems, exampleOf, pairsOfClass, sync } from './common.js';
+import { EXAMPLES, buildPairList, buildTable, camOf, caption, clearCaptions, dizHtml, exampleItems, exampleOf, pairsOfClass, sync } from './common.js';
 
 /** Süreler ve eşikler (Standart Ek B). */
 const T = {
@@ -33,7 +34,7 @@ export function buildPlay(app) {
   const { D, H } = app;
   const st = { sel: null, hint: null, busy: false, finished: false, streak: 0, idle: 0 };
   const view = { symbols: true, clouds: true, dipoles: false };
-  const cycle = {}; // tablodan gezinirken her sınıfta sıradaki örnek
+  const cycle = {}; // her sınıfta en son gösterilen örneğin listedeki sırası (tablodaki kutu sıradakini getirir)
   let ui = null;
   let active = false;
   const hist = () => app.state.hist;
@@ -82,6 +83,7 @@ export function buildPlay(app) {
     K.switchRow({ label: VIEWS.dipoles, value: view.dipoles, id: 'sw-dipol', on: (v) => setView({ dipoles: v }) }),
   );
   const table = buildTable({ onCell: (k) => browse(k) });
+  const plist = buildPairList({ onPick: (i) => showExample(i) });
 
   function setView(next) {
     Object.assign(view, next);
@@ -204,6 +206,7 @@ export function buildPlay(app) {
     nextBtn.querySelector('span').textContent = peeking() ? (allDone() ? 'Karneye dön' : 'Sıradaki çifte dön') : PLAY.sonraki;
     drawRaf();
     table.update(D, PLAY.tablo);
+    plist.show(peeking() ? app.state.peek : null);
   }
   function refresh(blink = []) {
     sync(app, { blink });
@@ -461,11 +464,12 @@ export function buildPlay(app) {
     app.save();
   }
 
-  /** Sahneye bir örnek çifti, sınıflandırılmış olarak getirir (tablodan ya da adadaki menüden). İlerleme değişmez. */
+  /** Sahneye bir örnek çifti, sınıflandırılmış olarak getirir (tablodan, çift listesinden ya da adadaki menüden). İlerleme değişmez. */
   function showExample(i) {
-    if (st.busy) return;
+    if (st.busy) return false;
     tw.clearScope('play');
     app.state.peek = i;
+    cycle[SOURCE[i][4]] = pairsOfClass(SOURCE[i][4]).indexOf(i);
     Object.assign(st, { streak: 0, hint: null, sel: null });
     loadPair();
     sfx.play('gecis');
@@ -473,6 +477,7 @@ export function buildPlay(app) {
     say(PLAY.git(pairNow(), SOURCE[i][4]));
     showKarne(false);
     app.save();
+    return true;
   }
   function leavePeek() {
     if (st.busy) return;
@@ -483,11 +488,11 @@ export function buildPlay(app) {
     say(allDone() ? PLAY.bitti(SET_LEN) : hist().length ? PLAY.surdur : PLAY.basla);
     app.save();
   }
-  /** Tablodaki kutu: o sınıftan sıradaki kaynak çift. */
+  /** Tablodaki kutu: o sınıftan sıradaki kaynak çift gelir ve sınıfın çift listesi görünür. */
   function browse(k) {
     const list = pairsOfClass(k);
-    cycle[k] = ((cycle[k] === undefined ? -1 : cycle[k]) + 1) % list.length;
-    showExample(list[cycle[k]]);
+    const next = ((cycle[k] === undefined ? -1 : cycle[k]) + 1) % list.length;
+    if (showExample(list[next])) plist.reveal(table.el);
   }
 
   function reset(quiet = false) {
@@ -655,6 +660,8 @@ export function buildPlay(app) {
             K.heading(TABLE.baslik),
             table.el,
             table.cap,
+            plist.head,
+            plist.el,
             K.footnote(PLAY.klavye, 'kbd'),
           );
           loadPair();
