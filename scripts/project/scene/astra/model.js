@@ -3,9 +3,11 @@ import * as T from '../../vendor/three.bundle.min.js';
 import { SPECS } from './specs.js';
 import { makeCloud } from './cloud.js';
 
+// Renkler özgün 2B oyunun atom renklerini izler. Fosfor pakette 0x7954ef (mor) idi; özgün çizimdeki çivit mavisine çekildi
+// (karbonun moruyla karışmasın diye).
 export const ELEMENTS={
  H:['Hidrojen',0xfff7e7],C:['Karbon',0x9352f6],S:['Kükürt',0xffb52d],
- O:['Oksijen',0xf93546],N:['Azot',0x269bed],P:['Fosfor',0x7954ef],
+ O:['Oksijen',0xf93546],N:['Azot',0x269bed],P:['Fosfor',0x5560ee],
  F:['Flor',0xd15ae9],Cl:['Klor',0x78d331],Br:['Brom',0xff702d],
  Na:['Sodyum',0x1cbbef],K:['Potasyum',0xff842a],Mg:['Magnezyum',0xf43160]
 };

@@ -23,6 +23,9 @@ export const G = {
   TAG_DROP: 0.13, // tür etiketinin taneciğin altında durduğu uzaklık
   NAME_RISE: 0.2, // etkileşim adının çiftin üstünde durduğu uzaklık
   BEADS: 7, // etkileşim çizgisindeki boncuk sayısı
+  // dörtyüzlü molekülde komşuya bakan taban atomunun yönü (önden komşuya doğru, radyan): sol 113°, sağ 105°.
+  // Kamera sahnenin biraz sağında durduğu için sol molekül birkaç derece fazla döner; ikisi ekranda simetrik görünür.
+  TETRA_AZ: { L: 1.97, R: 1.833 },
 };
 
 /** Çifti çerçeveleyen kamera kutusu: etiketler ve kaidenin üstü de içindedir. */
@@ -262,6 +265,24 @@ export function createPair(ctx, { env = null, theme = 'dark' } = {}) {
       rest.setFromUnitVectors(new THREE.Vector3(...spec.atoms[0].xyz).sub(base).normalize(), Y);
       rest.premultiply(new THREE.Quaternion().setFromAxisAngle(Y, Math.PI));
     }
+    // düzgün dörtyüzlü moleküller özgün oyundaki çizimler gibi durur: bir atom tepede, üçü tabanda.
+    // Taban atomlarından biri komşuya bakar (etkileşim çizgisi ona değer), biri öne, biri arkaya düşer.
+    if (spec.type === 'apolar' && spec.atoms.length === 5) {
+      rest.setFromUnitVectors(new THREE.Vector3(...spec.atoms[1].xyz).normalize(), Y);
+      const b = new THREE.Vector3(...spec.atoms[2].xyz).applyQuaternion(rest);
+      const turn = (side === 'L' ? 1 : -1) * G.TETRA_AZ[side] - Math.atan2(b.x, b.z);
+      rest.premultiply(new THREE.Quaternion().setFromAxisAngle(Y, turn));
+    }
+    // komşuya en yakın atom (olağan duruşta): polar olmayan tanecikte etkileşim çizgisi bu atoma değer
+    let near = 0;
+    let nearV = -Infinity;
+    spec.atoms.forEach((a, i) => {
+      const v = new THREE.Vector3(...a.xyz).sub(c).applyQuaternion(rest).x * (side === 'L' ? 1 : -1) + a.radius;
+      if (v > nearV + 1e-6) {
+        nearV = v;
+        near = i;
+      }
+    });
     const holder = new THREE.Group(); // yer ve ölçek
     holder.add(pivot);
     // dokunma alanı: atomların arasına denk gelen dokunuş da taneciği tutar
@@ -277,6 +298,7 @@ export function createPair(ctx, { env = null, theme = 'dark' } = {}) {
       R: extent + (spec.type === 'ion' ? G.PAD_ION : G.PAD_MOL),
       pivot,
       rest,
+      near,
       holder,
       proxy,
       cloud: null,
@@ -609,17 +631,38 @@ export function createPair(ctx, { env = null, theme = 'dark' } = {}) {
     tags.E.position.set(0, G.CY + rMax + G.NAME_RISE, 0);
     placeLink();
   }
-  /** Çizginin uçları: taneciklerin birbirine bakan yüzeyleri. */
+  /**
+   * Taneciğin komşusuna değdiği atom (etkileşim kurulmuş duruşta): polar molekülde komşuya çevrilen yüklü uç,
+   * öteki taneciklerde komşuya en yakın atom. out: atomun merkezi (çiftin koordinatlarında); dönen değer: yarıçapı.
+   */
+  const _cq = new THREE.Quaternion();
+  function contactOf(rec, sign, out) {
+    let i = rec.near;
+    _cq.copy(rec.rest);
+    if (rec.spec.type === 'polar' && sign) {
+      const site = siteOf(rec, sign);
+      i = site.atom;
+      _cq.setFromUnitVectors(site.dir, rec.side === 'L' ? X : _nx);
+    }
+    const a = rec.spec.atoms[i];
+    out.set(a.xyz[0], a.xyz[1], a.xyz[2]).sub(rec.c).applyQuaternion(_cq).multiplyScalar(scale);
+    out.x += rec.holder.position.x;
+    out.y += G.CY;
+    return a.radius * scale;
+  }
+  /** Çizginin uçları: iki taneciğin birbirine değen atomlarının yüzeyleri (özgün oyundaki gibi çizgi iki taneciğe de değer). */
   const endA = new THREE.Vector3();
   const endB = new THREE.Vector3();
+  const _dir = new THREE.Vector3();
   function placeLink() {
     const L = recs.L;
     const R = recs.R;
     const pl = plan();
-    const reachL = pl.L.sign ? siteOf(L, pl.L.sign).reach : L.extent;
-    const reachR = pl.R.sign ? siteOf(R, pl.R.sign).reach : R.extent;
-    endA.set(L.holder.position.x + reachL * scale, G.CY, 0);
-    endB.set(R.holder.position.x - reachR * scale, G.CY, 0);
+    const rA = contactOf(L, pl.L.sign, endA);
+    const rB = contactOf(R, pl.R.sign, endB);
+    _dir.subVectors(endB, endA).normalize();
+    endA.addScaledVector(_dir, rA);
+    endB.addScaledVector(_dir, -rB);
     const n = beads.length;
     const size = 0.034 * (1 + 0.45 * link.hb);
     for (let i = 0; i < n; i++) {
@@ -632,7 +675,7 @@ export function createPair(ctx, { env = null, theme = 'dark' } = {}) {
       b.visible = vis > 0.01;
       b.scale.setScalar(size * (0.4 + 0.6 * vis));
     }
-    hbLabel.position.set((endA.x + endB.x) / 2, G.CY - 0.2, 0);
+    hbLabel.position.set((endA.x + endB.x) / 2, (endA.y + endB.y) / 2 - 0.2, 0);
   }
   const paintLink = () => {
     beadMat.color.set(Pal.link.color).lerp(_c2.set(Pal.link.hb), link.hb);
